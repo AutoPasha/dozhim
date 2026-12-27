@@ -119,6 +119,7 @@ class RoundTrip(Base):
 
     def test_single_file_and_auto_command(self):
         one = self.src / "текст.txt"
+        self.addCleanup(os.chdir, os.getcwd())  # Windows не удаляет папку, в которой стоим
         os.chdir(self.tmp)
         extra = [] if dozhim.PRECOMP else ["--no-precomp"]
         self.assertEqual(quiet(dozhim.main, ["pack", str(one), *extra])[0], 0)

@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-22.04, name: dozhim-linux-x86_64}
-          - {os: macos-14, name: dozhim-macos-arm64}
+          - {os: macos-15, name: dozhim-macos-arm64}
           - {os: windows-2022, name: dozhim-windows-x86_64.exe}
     runs-on: ${{ matrix.os }}
     defaults:
