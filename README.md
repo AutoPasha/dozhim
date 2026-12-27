@@ -13,7 +13,7 @@ xz. Restores bit-exact files and salvages what it can from damaged archives.*
 ## Запуск
 
 Скачайте один файл под свою систему из
-[Releases](https://github.com/pavelbar137-lang/dozhim/releases/latest) и:
+[Releases](https://github.com/AutoPasha/dozhim/releases/latest) и:
 
 ```sh
 dozhim Документы          # получится Документы.dzh
@@ -36,7 +36,7 @@ dozhim list архив.dzh     # что внутри
 Из исходников (Python 3.9+, git, cmake и компилятор C++):
 
 ```sh
-git clone https://github.com/pavelbar137-lang/dozhim && cd dozhim
+git clone https://github.com/AutoPasha/dozhim && cd dozhim
 sh build.sh
 python3 dozhim.py Документы
 ```
