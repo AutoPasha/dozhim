@@ -1,0 +1,71 @@
+name: сборка
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, name: dozhim-linux-x86_64}
+          - {os: macos-14, name: dozhim-macos-arm64}
+          - {os: windows-2022, name: dozhim-windows-x86_64.exe}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sh build.sh
+      - run: python -m unittest discover -s tests -v
+      - name: один файл со всем внутри
+        run: |
+          pip install pyinstaller
+          if [ "$RUNNER_OS" = Windows ]; then exe="bin/precomp.exe;bin"; else exe="bin/precomp:bin"; fi
+          pyinstaller --onefile --name dozhim --add-binary "$exe" dozhim.py
+          mkdir out
+          cp dist/dozhim* "out/${{ matrix.name }}"
+      - name: проверка готового файла туда и обратно
+        run: |
+          mkdir -p proba/src && cp dozhim.py README.md tests/test_dozhim.py proba/src/
+          python -c "import zipfile;z=zipfile.ZipFile('proba/src/a.zip','w',8);z.write('README.md');z.write('dozhim.py')"
+          "out/${{ matrix.name }}" pack proba/src -o proba/a.dzh
+          "out/${{ matrix.name }}" unpack proba/a.dzh -o proba/back
+          diff -r proba/src proba/back/src
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: исходники precomp той же версии (требование LGPL)
+        run: |
+          sh build.sh
+          tar -czf assets/precomp-source.tar.gz --exclude=.git -C .build precomp
+          cd assets && sha256sum * > SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" assets/* --title "Дожим $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
