@@ -18,6 +18,8 @@ jobs:
           - {os: macos-15, name: dozhim-macos-arm64}
           - {os: windows-2022, name: dozhim-windows-x86_64.exe}
     runs-on: ${{ matrix.os }}
+    # у GitHub не всегда есть свободные Mac: выпуск из-за этого не держим
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
     defaults:
       run:
         shell: bash
