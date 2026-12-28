@@ -315,6 +315,7 @@ def new_window(title, width, height):
     if not WINDOWS:
         from tkinter import ttk
         ttk.Style(root).theme_use("clam")
+        ttk.Style(root).configure("TProgressbar", background="#2e9e4f")
         root.configure(background=ttk.Style(root).lookup("TFrame", "background"))
     scale = max(1.0, root.winfo_fpixels("1i") / 96)
     root.geometry(f"{int(width * scale)}x{int(height * scale)}")
@@ -362,7 +363,7 @@ def progress_window(action, inputs):
                 size = out.stat().st_size
                 text = f"Было {human(raw)}, стало {human(size)}"
                 if raw and size < raw:
-                    text += f" — меньше на {100 - size * 100 / raw:.0f} %"
+                    text += f" — меньше на {int(100 - size * 100 / raw)} %"  # вниз: «на 100 %» не бывает
                 text += f"\n{out.name}"
                 state["result"] = out
             elif action == "test":
