@@ -9,6 +9,8 @@
     dozhim unpack архив.dzh [-o папка] [-f]
     dozhim test   архив.dzh        проверить архив, ничего не записывая
     dozhim list   архив.dzh        что внутри
+    dozhim gui                     окно с кнопками
+    dozhim menu install|remove     пункты в меню правой кнопки
 
 Каждый файл возвращается бит в бит: это проверяется при упаковке и при
 распаковке (SHA-256). Повреждённый или оборванный архив распаковывается
@@ -32,7 +34,7 @@ import zlib
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 # 9 включает в xz режим extreme: на треть больше работы ради 0,6 % размера
 LEVEL = 8
 MAGIC = b"DOZHIM1\n"
@@ -77,7 +79,9 @@ def _precomp(args, data, out_name):
         try:
             with subprocess.Popen([PRECOMP, *args, "-o" + out_name, "in.bin"], cwd=d,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL) as proc:
+                                  stderr=subprocess.DEVNULL,
+                                  # без этого из оконной программы мигали бы чёрные окна
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as proc:
                 while True:
                     try:
                         proc.wait(0.2)
@@ -233,7 +237,8 @@ def bounded_map(pool, fn, items, window):
         yield queue.popleft().result()
 
 
-def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required=True, quiet=False):
+def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required=True, quiet=False, progress=None):
+    """progress(доля от 0 до 1) зовётся по ходу; исключение из него прерывает упаковку."""
     if precomp_required and not PRECOMP:
         raise SystemExit("не найден precomp — соберите его: sh build.sh "
                          "(или --no-precomp, тогда без дожатия)")
@@ -272,9 +277,14 @@ def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required
             fh.write(MAGIC + aid)
             pending = deque()
             buffers = {}
+            prepared = stored = 0  # байт исходника прочитано и уже записано в архив
+
+            def report():
+                if progress and total_raw:
+                    progress((prepared + stored) / (2 * total_raw))
 
             def write_one():
-                nonlocal written
+                nonlocal written, stored
                 items, job = pending.popleft()
                 codec, payload = job.result()
                 head = dict(codec=codec, plen=len(payload), files=total_files, items=items)
@@ -283,6 +293,8 @@ def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required
                 fh.write(record(BLOCK_MARK, aid, head))
                 fh.write(payload)
                 written += 1
+                stored += sum(i[3] for i in items)
+                report()
 
             def flush(group):
                 items, parts = buffers.pop(group, ([], []))
@@ -298,6 +310,8 @@ def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required
                 items.append(item)
                 parts.append(stream)
                 done += 1
+                prepared += item[3]
+                report()
                 if not quiet and sys.stderr.isatty():
                     print(f"\r{done}/{len(segments)}", end="", file=sys.stderr, flush=True)
             for group in sorted(buffers):
@@ -462,7 +476,7 @@ class Writer:
         return left
 
 
-def walk_archive(arc, on_file, on_dir=None, jobs=None):
+def walk_archive(arc, on_file, on_dir=None, jobs=None, progress=None):
     """Проверить все части и отдать целые в on_file. Возвращает список проблем."""
     jobs = jobs or min(8, os.cpu_count() or 1)
     fh, buf = open_archive(arc)
@@ -508,7 +522,10 @@ def walk_archive(arc, on_file, on_dir=None, jobs=None):
                     sizes[item[0]] = item[2]
                     jobs_list.append((item, stream[pos:pos + item[5]]))
                     pos += item[5]
-                for item, data, why in bounded_map(pool, rebuild, jobs_list, jobs * 2):
+                results = bounded_map(pool, rebuild, jobs_list, jobs * 2)
+                for n, (item, data, why) in enumerate(results, 1):
+                    if progress:
+                        progress(min(1.0, (start + head["plen"] * n / len(jobs_list)) / len(buf)))
                     name, off, size, *_, mode, mtime = item
                     if why is None:
                         try:
@@ -519,6 +536,8 @@ def walk_archive(arc, on_file, on_dir=None, jobs=None):
                         got[name] = got.get(name, 0) + len(data)
                     else:
                         problems.append(f"{name}: {why}")
+        if progress:
+            progress(1.0)
     finally:
         buf.close()
         fh.close()
@@ -561,7 +580,7 @@ def default_dest(arc):
     return dest
 
 
-def unpack(arc, out=None, force=False, quiet=False):
+def unpack(arc, out=None, force=False, quiet=False, progress=None):
     arc = Path(arc)
     dest = Path(out) if out else default_dest(arc)
     writer = Writer(dest, force)
@@ -570,7 +589,7 @@ def unpack(arc, out=None, force=False, quiet=False):
         writer.target(name).mkdir(exist_ok=True)
 
     try:
-        problems, good, total = walk_archive(arc, writer.put, on_dir)
+        problems, good, total = walk_archive(arc, writer.put, on_dir, progress=progress)
     finally:
         writer.close()
     for line in problems:
@@ -589,7 +608,8 @@ def test(arc, quiet=False):
     return 1 if problems else 0
 
 
-def listing(arc):
+def contents(arc):
+    """{имя в архиве: размер}."""
     fh, buf = open_archive(arc)
     files = {}
     try:
@@ -600,9 +620,22 @@ def listing(arc):
     finally:
         buf.close()
         fh.close()
+    return files
+
+
+def listing(arc):
+    files = contents(arc)
     for name in sorted(files):
         print(f"{files[name]:>14}  {name}".encode("utf-8", "replace").decode())
     return 0
+
+
+def wants_window(argv):
+    """Окно: просили явно или Linux запустил без слов и не из терминала."""
+    if argv[:1] in (["gui"], ["menu"], ["open"], ["unpack-folder"]):
+        return True
+    return (not argv and os.name != "nt" and sys.stdin is not None and not sys.stdin.isatty()
+            and bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")))
 
 
 def main(argv=None):
@@ -610,6 +643,9 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    if wants_window(argv):
+        import gui
+        return gui.main(argv[1:] if argv[:1] == ["gui"] else argv)
     commands = ("pack", "unpack", "test", "list")
     if argv and argv[0] not in commands and not argv[0].startswith("-"):
         is_archive = len(argv) == 1 and argv[0].lower().endswith(EXT) and Path(argv[0]).is_file()

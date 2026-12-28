@@ -36,9 +36,13 @@ jobs:
         run: |
           pip install pyinstaller
           if [ "$RUNNER_OS" = Windows ]; then exe="bin/precomp.exe;bin"; else exe="bin/precomp:bin"; fi
-          pyinstaller --onefile --name dozhim --add-binary "$exe" dozhim.py
+          pyinstaller --onefile --name dozhim --icon dozhim.ico --add-binary "$exe" dozhim.py
           mkdir out
           cp dist/dozhim* "out/${{ matrix.name }}"
+          if [ "$RUNNER_OS" = Windows ]; then
+            pyinstaller --onefile --noconsole --name Dozhim-windows --icon dozhim.ico --add-binary "$exe" gui.py
+            cp dist/Dozhim-windows.exe out/
+          fi
       - name: проверка готового файла туда и обратно
         run: |
           mkdir -p proba/src && cp dozhim.py README.md tests/test_dozhim.py proba/src/
@@ -46,6 +50,22 @@ jobs:
           "out/${{ matrix.name }}" pack proba/src -o proba/a.dzh
           "out/${{ matrix.name }}" unpack proba/a.dzh -o proba/back
           diff -r proba/src proba/back/src
+      - name: проводник Windows — меню правой кнопки и окна
+        if: runner.os == 'Windows'
+        run: |
+          pip install pillow pywinauto python-docx openpyxl
+          python ci/windows.py out/Dozhim-windows.exe "out/${{ matrix.name }}"
+      - name: меню и окна под Linux
+        if: runner.os == 'Linux'
+        run: |
+          pip install pillow
+          xvfb-run -a -s "-screen 0 800x600x24" python ci/linux.py "out/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os != 'macOS'
+        with:
+          name: kadry-${{ runner.os }}
+          path: kadry/*
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
@@ -62,6 +82,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
+          pattern: dozhim-*
           merge-multiple: true
       - name: исходники precomp той же версии (требование LGPL)
         run: |
