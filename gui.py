@@ -160,7 +160,8 @@ def own_copy():
     if not (home.exists() and os.path.samefile(sys.executable, home)):
         shutil.copy2(sys.executable, home)
         home.chmod(0o755)
-    return [str(home)]
+    # под Linux файл один на консоль и окно: без слова gui «pack» отработал бы молча
+    return [str(home)] if WINDOWS else [str(home), "gui"]
 
 
 def data_home():
@@ -192,7 +193,7 @@ def menu_install():
 def windows_install(cmd):
     import winreg
     run = subprocess.list2cmdline(cmd)
-    icon = f'"{cmd[-1]}",0' if getattr(sys, "frozen", False) else ""
+    icon = f'"{cmd[0]}",0' if getattr(sys, "frozen", False) else ""
 
     def key(path, default=None, **values):
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, rf"{WIN_CLASSES}\{path}") as k:
@@ -309,6 +310,8 @@ def new_window(title, width, height):
             pass
     root = tk.Tk()
     root.title(title)
+    if WINDOWS and getattr(sys, "frozen", False):
+        root.iconbitmap(default=sys.executable)
     if not WINDOWS:
         from tkinter import ttk
         ttk.Style(root).theme_use("clam")

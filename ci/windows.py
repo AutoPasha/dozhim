@@ -92,8 +92,8 @@ def our_windows():
 
 def close_ours():
     for w in our_windows():
-        w.close()
-    time.sleep(2)
+        w.post_message(0x0010)  # WM_CLOSE без ожидания: окно с работой сначала отменяет её
+    time.sleep(3)
 
 
 def installed():
