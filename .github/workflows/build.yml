@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-22.04, name: dozhim-linux-x86_64}
-          - {os: macos-15, name: dozhim-macos-arm64}
+          - {os: macos-26, name: dozhim-macos-arm64}
           - {os: windows-2022, name: dozhim-windows-x86_64.exe}
     runs-on: ${{ matrix.os }}
     # у GitHub не всегда есть свободные Mac: выпуск из-за этого не держим
@@ -25,6 +25,8 @@ jobs:
         shell: bash
     env:
       PYTHONUTF8: "1"
+      # сборка на новом образе, а запускаться должна и на старых Mac (на других системах не читается)
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
