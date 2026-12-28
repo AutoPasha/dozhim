@@ -32,7 +32,9 @@ import zlib
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
+# 9 включает в xz режим extreme: на треть больше работы ради 0,6 % размера
+LEVEL = 8
 MAGIC = b"DOZHIM1\n"
 BLOCK_MARK = b"\xd0ZB\x01"
 END_MARK = b"\xd0ZE\x01"
@@ -231,11 +233,11 @@ def bounded_map(pool, fn, items, window):
         yield queue.popleft().result()
 
 
-def pack(inputs, out=None, force=False, jobs=None, level=9, precomp_required=True, quiet=False):
+def pack(inputs, out=None, force=False, jobs=None, level=LEVEL, precomp_required=True, quiet=False):
     if precomp_required and not PRECOMP:
         raise SystemExit("не найден precomp — соберите его: sh build.sh "
                          "(или --no-precomp, тогда без дожатия)")
-    jobs = jobs or min(4, os.cpu_count() or 1)
+    jobs = jobs or min(8, os.cpu_count() or 1)
     if out is None:
         first = Path(inputs[0]).resolve()
         out = first.with_name(first.name + EXT) if first.name else Path("archive" + EXT)
@@ -621,7 +623,8 @@ def main(argv=None):
     a.add_argument("-o", "--out")
     a.add_argument("-f", "--force", action="store_true")
     a.add_argument("-j", "--jobs", type=int)
-    a.add_argument("--level", type=int, default=9, choices=range(1, 10), metavar="1..9")
+    a.add_argument("--level", type=int, default=LEVEL, choices=range(1, 10), metavar="1..9",
+                   help=f"сила сжатия, по умолчанию {LEVEL}; 9 — чуть меньше, но заметно дольше")
     a.add_argument("--no-precomp", action="store_true", help="без дожатия")
     a = sub.add_parser("unpack", help="распаковать")
     a.add_argument("archive")
