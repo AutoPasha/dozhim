@@ -38,7 +38,7 @@ chmod +x dozhim-linux-x86_64
 ## Командная строка
 
 Готовые программы под Windows, Linux и macOS (`arm64` для Apple Silicon,
-`x86_64` для Intel; если файла нет в списке — запуск
+`x86_64` для Intel; на Apple Silicon он тоже работает, через Rosetta; иначе — запуск
 из исходников, ниже). Скачайте файл под свою систему из
 [Releases](https://github.com/AutoPasha/dozhim/releases/latest) и:
 
