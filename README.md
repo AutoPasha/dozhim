@@ -10,10 +10,36 @@ re-opens the streams already compressed inside them (via
 [precomp](https://github.com/schnaader/precomp-cpp)), then solid-compresses with
 xz. Restores bit-exact files and salvages what it can from damaged archives.*
 
-## Запуск
+## Windows: окно и меню правой кнопки
 
-Готовые программы под Windows, Linux и macOS (Apple Silicon; для остального — запуск
-из исходников, ниже). Скачайте один файл под свою систему из
+Скачайте [`Dozhim-windows.exe`](https://github.com/AutoPasha/dozhim/releases/latest),
+запустите и нажмите «Добавить в меню правой кнопки». После этого:
+
+- выделите файлы или папку → правая кнопка → **«Упаковать в Дожим (.dzh)»**;
+- на архиве `.dzh` → **«Дожим: распаковать здесь»**, «распаковать в отдельную папку»
+  или «проверить архив»;
+- двойной щелчок по архиву открывает список файлов.
+
+Работа идёт в своём окне с полосой и кнопкой «Отмена». В Windows 11 эти пункты
+лежат под «Показать дополнительные параметры» (или Shift+F10). Права
+администратора не нужны, убрать пункты можно той же кнопкой.
+
+## Linux
+
+```sh
+chmod +x dozhim-linux-x86_64
+./dozhim-linux-x86_64 menu install   # пункты в меню правой кнопки
+./dozhim-linux-x86_64 gui            # окно с кнопками
+```
+
+Пункты появляются в Nautilus (подменю «Сценарии»), Nemo и Dolphin; двойной
+щелчок по `.dzh` открывает список файлов.
+
+## Командная строка
+
+Готовые программы под Windows, Linux и macOS (`arm64` для Apple Silicon,
+`x86_64` для Intel; на Apple Silicon он тоже работает, через Rosetta; иначе — запуск
+из исходников, ниже). Скачайте файл под свою систему из
 [Releases](https://github.com/AutoPasha/dozhim/releases/latest) и:
 
 ```sh
@@ -21,7 +47,6 @@ dozhim Документы          # получится Документы.dzh
 dozhim Документы.dzh      # распакуется обратно
 ```
 
-В Windows можно просто перетащить папку или архив на значок программы.
 На Linux и macOS после скачивания: `chmod +x dozhim-*`. Сборки не подписаны,
 поэтому macOS и Windows при первом запуске могут переспросить.
 
