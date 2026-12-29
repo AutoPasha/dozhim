@@ -13,16 +13,18 @@ git -C .build/precomp fetch -q --depth 1 origin "$COMMIT"
 git -C .build/precomp checkout -q "$COMMIT"
 
 # Под Mac: giflib подключает unistd.h только под Linux, а precomp узнаёт Unix
-# по __unix, который компилятор Apple не объявляет.
+# по __unix, который компилятор Apple не объявляет. Ещё price_table.c из liblzma
+# зовёт assert без assert.h: clang на Mac считает это ошибкой.
 for f in .build/precomp/contrib/giflib/dgif_lib_gcc.c .build/precomp/contrib/giflib/egif_lib_gcc.c; do
   sed -i.bak 's/^\( *\)#ifndef __linux/\1#if !defined(__linux) \&\& !defined(__APPLE__)/' "$f"
   rm "$f.bak"
 done
 MACFLAGS=
-if [ "$(uname)" = Darwin ]; then MACFLAGS=-D__unix; fi
+MACCFLAGS=
+if [ "$(uname)" = Darwin ]; then MACFLAGS=-D__unix; MACCFLAGS="-D__unix -include assert.h"; fi
 
 cmake -S .build/precomp -B .build/out -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DCMAKE_C_FLAGS="$MACFLAGS" -DCMAKE_CXX_FLAGS="$MACFLAGS"
+  -DCMAKE_C_FLAGS="$MACCFLAGS" -DCMAKE_CXX_FLAGS="$MACFLAGS"
 cmake --build .build/out --config Release -j 4
 
 mkdir -p bin
