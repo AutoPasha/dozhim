@@ -4,6 +4,7 @@
 """
 import gzip
 import io
+import errno
 import os
 import random
 import sys
@@ -142,15 +143,22 @@ class RoundTrip(Base):
     @unittest.skipIf(os.name == "nt", "только Unix")
     def test_non_utf8_name_and_symlink(self):
         raw = os.fsencode(self.src) + b"/\xff\xfe.bin"
-        with open(raw, "wb") as fh:
-            fh.write(b"abc")
+        try:
+            with open(raw, "wb") as fh:
+                fh.write(b"abc")
+        except OSError as err:
+            if err.errno != errno.EILSEQ:
+                raise
+            raw = None  # APFS на Mac таких имён не принимает, проверяем только ссылку
+            (self.src / "обычный").write_bytes(b"abc")
         os.symlink("/etc/hostname", self.src / "ссылка")
         code, log = quiet(dozhim.pack, [self.src], self.arc, precomp_required=False)
         self.assertEqual(code, 1)
         self.assertIn("ссылка", log)
         code, log, out = self.unpack()
         self.assertEqual(code, 0, log)
-        with open(os.fsencode(out / "src") + b"/\xff\xfe.bin", "rb") as fh:
+        name = b"\xff\xfe.bin" if raw else "обычный".encode()
+        with open(os.fsencode(out / "src") + b"/" + name, "rb") as fh:
             self.assertEqual(fh.read(), b"abc")
 
 

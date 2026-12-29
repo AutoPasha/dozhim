@@ -34,7 +34,7 @@ import zlib
 from collections import deque
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.2"
 # 9 включает в xz режим extreme: на треть больше работы ради 0,6 % размера
 LEVEL = 8
 MAGIC = b"DOZHIM1\n"
