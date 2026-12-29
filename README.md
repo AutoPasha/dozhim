@@ -12,7 +12,7 @@ xz. Restores bit-exact files and salvages what it can from damaged archives.*
 
 ## Запуск
 
-Готовые программы под Windows и Linux (под Mac — если есть в списке, иначе запуск
+Готовые программы под Windows, Linux и macOS (Apple Silicon; для остального — запуск
 из исходников, ниже). Скачайте один файл под свою систему из
 [Releases](https://github.com/AutoPasha/dozhim/releases/latest) и:
 
